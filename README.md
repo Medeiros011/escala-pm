@@ -22,12 +22,14 @@ Os dados ficam só no aparelho (localStorage). Nada é enviado para servidor.
 
 | Arquivo | Função |
 |---|---|
-| `index.html` | O app inteiro (React 18 + Babel no navegador, sem build) |
-| `manifest.json` | Dados do app para instalação |
-| `sw.js` | Service worker (cache offline) |
-| `icons/` | Ícones |
+| `public/index.html` | O app inteiro (React 18 + Babel no navegador, sem build) |
+| `public/manifest.json` | Dados do app para instalação |
+| `public/sw.js` | Service worker (cache offline) |
+| `public/icons/` | Ícones |
+| `wrangler.jsonc` | Configuração da Cloudflare (publica a pasta `public/`) |
 
 ## Publicar uma nova versão
 
-1. Altere a constante `VERSAO` no `sw.js` (ex.: `escala-pm-v3`), para os celulares baixarem a atualização.
-2. Cloudflare → Workers & Pages → `escala-pm` → **New deployment** → envie `index.html`, `manifest.json`, `sw.js` e a pasta `icons` (com o `index.html` na raiz).
+A Cloudflare está ligada a este repositório: cada alteração enviada para a branch `main` é publicada sozinha em https://escala-pm.lielton-medeiros.workers.dev/ em cerca de 1 minuto.
+
+Ao mudar o app, altere também a constante `VERSAO` no `public/sw.js` (ex.: `escala-pm-v4`), para os celulares que já instalaram baixarem a atualização.

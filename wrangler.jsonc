@@ -1,0 +1,8 @@
+{
+  // Publicação automática na Cloudflare: cada push na branch main publica a pasta public/
+  "name": "escala-pm",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./public"
+  }
+}
