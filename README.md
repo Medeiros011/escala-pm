@@ -12,6 +12,7 @@ Publicado em: https://escala-pm.lielton-medeiros.workers.dev/
 - Modo de marcação rápida: escolha *Marcar DEJEM* ou *Marcar Delegada* acima do calendário e toque nos dias.
 - Resumo do mês: a receber, pendente, recebido, quantidade de marcadas e previsão.
 - Tipos de escala configuráveis (nome, cor e valor padrão), tema claro/escuro.
+- **Valor por período (reajuste):** cada tipo pode ter um novo valor *a partir de um mês*. Escalas já lançadas mantêm o valor delas. Desde jan/2027: DEJEM R$ 320,56 e Delegada R$ 500,07 (até dez/2026: R$ 307,36 e R$ 479,44).
 - Backup: exportar e importar os dados em arquivo `.json`.
 - Funciona offline e pode ser instalado na tela inicial.
 

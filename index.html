@@ -159,7 +159,7 @@
     background-repeat:no-repeat;background-position:right 11px center;padding-right:34px;}
   .money-wrap{position:relative;flex:1;}
   .money-wrap .rs{position:absolute;left:12px;top:50%;transform:translateY(-50%);color:var(--muted);font-size:13px;}
-  .money-wrap input{padding-left:35px;}
+  .money-wrap input{padding-left:33px;padding-right:8px;}
   .toggle{display:flex;align-items:center;gap:6px;padding:10px 13px;border-radius:10px;font-size:12.5px;
     font-weight:600;white-space:nowrap;border:1px solid var(--line);background:var(--surface);color:var(--muted);}
   .toggle.on{border-color:var(--ok);background:var(--ok-soft);color:var(--ok-ink);}
@@ -225,6 +225,14 @@
   .foot-total .t3{font-size:11.5px;color:var(--muted);margin-top:2px;}
 
   .chip.mk{border-style:dashed;}
+
+  .type-box{margin-bottom:9px;}
+  .type-box .type-row{margin-bottom:0;}
+  .vig-row{display:flex;align-items:center;gap:6px;margin:6px 0 0 10px;}
+  .vig-row .vig-lbl{font-size:12px;color:var(--muted);white-space:nowrap;}
+  .vig-row input[type=month]{flex:1;min-width:0;padding:9px 8px;}
+  .vig-add{display:flex;align-items:center;gap:5px;margin:6px 0 0 10px;background:none;border:none;
+    color:var(--amber);font-size:12.5px;font-weight:600;padding:4px 0;}
 
   .row-btns{display:flex;gap:8px;}
   .row-btns .btn-dashed{flex:1;}
@@ -321,9 +329,20 @@ function mapaFeriados(ano){
 }
 const PALETA=["#2563eb","#059669","#d97706","#dc2626","#7c3aed","#0891b2","#db2777","#65a30d","#ea580c","#475569"];
 const TIPOS_PADRAO=[
-  {id:"dejem",nome:"DEJEM",cor:"#2563eb",valor:307.36},
-  {id:"delegada",nome:"Delegada",cor:"#059669",valor:479.44},
+  {id:"dejem",nome:"DEJEM",cor:"#2563eb",valor:307.36,vigencias:[{desde:"2027-01",valor:320.56}]},
+  {id:"delegada",nome:"Delegada",cor:"#059669",valor:479.44,vigencias:[{desde:"2027-01",valor:500.07}]},
 ];
+
+/* ---- valor por período ----
+   t.valor vale até a primeira vigência; cada vigência {desde:"AAAA-MM",valor}
+   passa a valer a partir daquele mês. Escalas já lançadas guardam o próprio valor. */
+const chaveMes=(a,m)=>`${a}-${String(m+1).padStart(2,"0")}`;
+function valorEm(t,a,m){
+  let v=Number(t?.valor)||0;const k=chaveMes(a,m);
+  (t?.vigencias||[]).filter(x=>x.desde&&x.desde<=k)
+    .sort((x,y)=>x.desde<y.desde?-1:1).forEach(x=>{v=Number(x.valor)||0;});
+  return v;
+}
 
 const ls={
   get(k,f){try{const v=localStorage.getItem(k);return v?JSON.parse(v):f;}catch{return f;}},
@@ -386,7 +405,7 @@ function App(){
     let total=0,rec=0,qtd=0,mq=0,prev=0;const pt={},pm={};
     Object.values(dados).forEach(l=>l.forEach(e=>{
       if(ehMarcada(e)){
-        mq++;prev+=Number(tipoPor(e.tipoId).valor)||0;
+        mq++;prev+=valorEm(tipoPor(e.tipoId),ano,mes);
         pm[e.tipoId]=(pm[e.tipoId]||0)+1;
         return;
       }
@@ -394,7 +413,7 @@ function App(){
       pt[e.tipoId]=(pt[e.tipoId]||0)+v;
     }));
     return {total,rec,pend:total-rec,qtd,pt,mq,prev,pm};
-  },[dados,tipoPor]);
+  },[dados,tipoPor,ano,mes]);
 
   const ehHoje=(d)=>d===hoje.getDate()&&mes===hoje.getMonth()&&ano===hoje.getFullYear();
   const totDia=(d)=>(dados[d]||[]).filter(e=>!ehMarcada(e)).reduce((s,e)=>s+(Number(e.valor)||0),0);
@@ -557,11 +576,11 @@ function Sheet({titulo,sub,children,foot,onFechar}){
 function ModalDia({dia,mes,ano,escalas,tipos,feriado,onFechar,onSalvar}){
   const [lista,setLista]=useState(()=>escalas.map(e=>({...e})));
   const tipoPor=(id)=>tipos.find(t=>t.id===id)||tipos[0];
-  const add=()=>{const t=tipos[0];setLista([...lista,{id:uid(),tipoId:t.id,status:"confirmada",valor:t.valor||"",recebido:false,obs:""}]);};
+  const add=()=>{const t=tipos[0];setLista([...lista,{id:uid(),tipoId:t.id,status:"confirmada",valor:valorEm(t,ano,mes)||"",recebido:false,obs:""}]);};
   const marcar=(t)=>setLista([...lista,{id:uid(),tipoId:t.id,status:"marcada",valor:"",recebido:false,obs:""}]);
   const confirmar=(item)=>{
     const t=tipoPor(item.tipoId);
-    setLista(lista.map(e=>e.id===item.id?{...e,status:"confirmada",valor:t?.valor??""}:e));
+    setLista(lista.map(e=>e.id===item.id?{...e,status:"confirmada",valor:t?valorEm(t,ano,mes):""}:e));
   };
   const upd=(id,c,v)=>setLista(lista.map(e=>e.id===id?{...e,[c]:v}:e));
   const mudarTipo=(item,novoId)=>{
@@ -569,9 +588,9 @@ function ModalDia({dia,mes,ano,escalas,tipos,feriado,onFechar,onSalvar}){
     const novo=tipos.find(t=>t.id===novoId);
     if(ehMarcada(item)){ setLista(lista.map(e=>e.id===item.id?{...e,tipoId:novoId}:e)); return; }
     const vazio=item.valor===""||item.valor===null||item.valor===undefined;
-    const eraPadrao=vazio||Number(item.valor)===Number(anterior?.valor||0);
+    const eraPadrao=vazio||Number(item.valor)===valorEm(anterior,ano,mes);
     setLista(lista.map(e=>e.id===item.id
-      ?{...e,tipoId:novoId,valor:eraPadrao?(novo?.valor??""):e.valor}
+      ?{...e,tipoId:novoId,valor:eraPadrao?(novo?valorEm(novo,ano,mes):""):e.valor}
       :e));
   };
   const del=(id)=>setLista(lista.filter(e=>e.id!==id));
@@ -579,7 +598,7 @@ function ModalDia({dia,mes,ano,escalas,tipos,feriado,onFechar,onSalvar}){
   const confirmadas=lista.filter(e=>!ehMarcada(e));
   const marcadas=lista.filter(ehMarcada);
   const total=confirmadas.reduce((s,e)=>s+(Number(e.valor)||0),0);
-  const previsto=marcadas.reduce((s,e)=>s+(Number(tipoPor(e.tipoId)?.valor)||0),0);
+  const previsto=marcadas.reduce((s,e)=>s+valorEm(tipoPor(e.tipoId),ano,mes),0);
   const diaSemana=WD[new Date(ano,mes,dia).getDay()];
 
   return (
@@ -687,7 +706,15 @@ function ModalTipos({tipos,tema,setTema,onFechar,onSalvar}){
   const add=()=>setLista([...lista,{id:uid(),nome:"",cor:PALETA[lista.length%PALETA.length],valor:""}]);
   const upd=(id,c,v)=>setLista(lista.map(t=>t.id===id?{...t,[c]:v}:t));
   const del=(id)=>setLista(lista.filter(t=>t.id!==id));
-  const salvar=()=>{const lp=lista.filter(t=>(t.nome||"").trim()).map(t=>({...t,nome:t.nome.trim(),valor:Number(t.valor)||0}));if(lp.length)onSalvar(lp);onFechar();};
+  const addVig=(t)=>{
+    const d=new Date();const prox=new Date(d.getFullYear(),d.getMonth()+1,1);
+    upd(t.id,"vigencias",[...(t.vigencias||[]),{desde:chaveMes(prox.getFullYear(),prox.getMonth()),valor:""}]);
+  };
+  const updVig=(t,i,c,v)=>upd(t.id,"vigencias",(t.vigencias||[]).map((x,j)=>j===i?{...x,[c]:v}:x));
+  const delVig=(t,i)=>upd(t.id,"vigencias",(t.vigencias||[]).filter((_,j)=>j!==i));
+  const salvar=()=>{const lp=lista.filter(t=>(t.nome||"").trim()).map(t=>({...t,nome:t.nome.trim(),valor:Number(t.valor)||0,
+    vigencias:(t.vigencias||[]).filter(x=>/^\d{4}-\d{2}$/.test(x.desde||"")).map(x=>({desde:x.desde,valor:Number(x.valor)||0}))
+      .sort((x,y)=>x.desde<y.desde?-1:1)}));if(lp.length)onSalvar(lp);onFechar();};
   const tituloSecao={margin:"0 2px 8px",fontWeight:600,color:"var(--ink)",fontSize:13};
 
   return (
@@ -706,19 +733,32 @@ function ModalTipos({tipos,tema,setTema,onFechar,onSalvar}){
 
      <div className="hint" style={tituloSecao}>Tipos de escala</div>
      {lista.map(t=>
-       <div key={t.id} className="type-row">
+      <div key={t.id} className="type-box">
+       <div className="type-row">
          <label className="swatch" style={{background:t.cor}}>
            <input type="color" value={t.cor} onChange={(e)=>upd(t.id,"cor",e.target.value)}/>
          </label>
          <input className="input" placeholder="Nome (ex: DEJEM)" value={t.nome} onChange={(e)=>upd(t.id,"nome",e.target.value)} style={{flex:1}}/>
-         <div className="money-wrap" style={{width:108,flex:"none"}}><span className="rs">R$</span>
+         <div className="money-wrap" style={{width:118,flex:"none"}}><span className="rs">R$</span>
            <input className="input num" type="number" inputMode="decimal" placeholder="padrão"
              value={t.valor} onChange={(e)=>upd(t.id,"valor",e.target.value)}/>
          </div>
          <button className="mini-btn danger" onClick={()=>del(t.id)} aria-label="Remover tipo"><Trash s={16}/></button>
-       </div>)}
+       </div>
+       {(t.vigencias||[]).map((x,i)=>
+         <div key={i} className="vig-row">
+           <span className="vig-lbl">Desde</span>
+           <input className="input" type="month" value={x.desde||""} onChange={(e)=>updVig(t,i,"desde",e.target.value)} aria-label="Mês de início do novo valor"/>
+           <div className="money-wrap" style={{width:118,flex:"none"}}><span className="rs">R$</span>
+             <input className="input num" type="number" inputMode="decimal" placeholder="valor"
+               value={x.valor} onChange={(e)=>updVig(t,i,"valor",e.target.value)}/>
+           </div>
+           <button className="mini-btn danger" onClick={()=>delVig(t,i)} aria-label="Remover reajuste"><Trash s={16}/></button>
+         </div>)}
+       <button className="vig-add" onClick={()=>addVig(t)}><Plus s={14}/> Novo valor a partir de um mês</button>
+      </div>)}
      <button className="btn-dashed" onClick={add}><Plus s={17}/> Novo tipo</button>
-     <p className="hint">O valor padrão é uma sugestão para agilizar o lançamento — você ajusta em cada dia. A marcação usa a versão clara da cor do tipo.</p>
+     <p className="hint">O valor padrão é uma sugestão para agilizar o lançamento — você ajusta em cada dia. Em caso de reajuste, use <b>Novo valor a partir de um mês</b>: o valor muda só dali em diante e as escalas já lançadas não mudam.</p>
 
      <div style={{marginTop:20}}>
        <div className="hint" style={tituloSecao}>Backup</div>
@@ -733,6 +773,34 @@ function ModalTipos({tipos,tema,setTema,onFechar,onSalvar}){
    </Sheet>
   );
 }
+
+/* ---------- reajuste jan/2027 (roda uma vez por aparelho) ---------- */
+const REAJUSTE_2027={dejem:320.56,delegada:500.07};
+function migrarReajuste2027(){
+  const FLAG="escala:migr:2027-01";
+  if(ls.get(FLAG,false)) return;
+  const base=ls.get("escala:tipos",null)||TIPOS_PADRAO.map(t=>({...t,vigencias:[]}));
+  const antigo={},novo={};
+  const tipos=base.map(t=>{
+    const nv=REAJUSTE_2027[t.id]; if(nv==null) return t;
+    antigo[t.id]=valorEm({...t,vigencias:(t.vigencias||[]).filter(x=>x.desde!=="2027-01")},2027,0);
+    novo[t.id]=nv;
+    return {...t,vigencias:[...(t.vigencias||[]).filter(x=>x.desde!=="2027-01"),{desde:"2027-01",valor:nv}]};
+  });
+  ls.set("escala:tipos",tipos);
+  /* escalas de 2027 em diante já confirmadas com o valor antigo passam para o novo */
+  const chaves=[];
+  for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k&&/^escala:mes:\d{4}-\d{2}$/.test(k)&&k>="escala:mes:2027-01")chaves.push(k);}
+  chaves.forEach(k=>{
+    const mesDados=ls.get(k,{});let mudou=false;
+    Object.values(mesDados).forEach(l=>l.forEach(e=>{
+      if(!ehMarcada(e)&&novo[e.tipoId]!=null&&Number(e.valor)===Number(antigo[e.tipoId])){e.valor=novo[e.tipoId];mudou=true;}
+    }));
+    if(mudou) ls.set(k,mesDados);
+  });
+  ls.set(FLAG,true);
+}
+migrarReajuste2027();
 
 ReactDOM.createRoot(document.getElementById("root")).render(<App/>);
 

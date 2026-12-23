@@ -1,6 +1,6 @@
 /* Escala Extra · PM — service worker
    Troque a versão a cada publicação para os aparelhos baixarem a atualização. */
-const VERSAO = "escala-pm-v2";
+const VERSAO = "escala-pm-v3";
 const SHELL = [
   "./",
   "./index.html",
